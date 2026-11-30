@@ -1788,12 +1788,21 @@ void MainComponent::seekBySeconds(double seconds)
 bool MainComponent::keyPressed(
     const juce::KeyPress& key)
 {
+    // SPACEBAR: PLAY / PAUSE
+    if (key == juce::KeyPress::spaceKey)
+    {
+        playButtonClicked();
+        return true;
+    }
+
+    // LEFT ARROW: REWIND 10 SECONDS
     if (key == juce::KeyPress::leftKey)
     {
         seekBySeconds(-10.0);
         return true;
     }
 
+    // RIGHT ARROW: FORWARD 10 SECONDS
     if (key == juce::KeyPress::rightKey)
     {
         seekBySeconds(10.0);
