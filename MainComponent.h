@@ -25,6 +25,10 @@ public:
     void changeListenerCallback(
         juce::ChangeBroadcaster* source) override;
 
+    void trackSelected();
+
+    juce::File getLibraryDirectory();
+
 private:
     enum TransportState
     {
@@ -37,12 +41,12 @@ private:
     bool loadTrack(const juce::File& file);
     void changeState(TransportState newState);
     void openButtonClicked();
+    void libButtonClicked();
     void playButtonClicked();
+    void openNewWindow();
     void seekBySeconds(double seconds);
     juce::String formatTime(double seconds);
-    void trackSelected();
 
-    juce::File getLibraryDirectory();
     void refreshLibraryList();
 
     // =========================================================
@@ -72,6 +76,7 @@ private:
     // Heavy Metal Volume Control
     juce::TextButton openButton;
     juce::TextButton playButton;
+    juce::TextButton libButton;
     juce::ComboBox libraryBox;
 
     juce::Slider volumeSlider;
