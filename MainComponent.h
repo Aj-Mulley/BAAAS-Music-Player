@@ -41,9 +41,9 @@ private:
     bool loadTrack(const juce::File& file);
     void changeState(TransportState newState);
     void openButtonClicked();
-    void libButtonClicked();
+    void libButtonClicked();     // Calls openNewWindow
     void playButtonClicked();
-    void openNewWindow();
+    void openNewWindow();        // Opens library window
     void seekBySeconds(double seconds);
     juce::String formatTime(double seconds);
 
