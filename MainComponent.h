@@ -116,3 +116,32 @@ private:
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(MainComponent)
 };
+
+
+class LibraryComponent : public juce::Component
+{
+public:
+    LibraryComponent();
+
+    ~LibraryComponent() override {}
+
+    void paint(juce::Graphics& g) override
+    {
+        // Clear the background
+        g.fillAll(getLookAndFeel().findColour(juce::ResizableWindow::backgroundColourId));
+
+        // Draw custom vector graphics/text
+        g.setFont(juce::FontOptions(16.0f));
+        g.setColour(juce::Colours::white);
+        g.drawText("Your Library!", getLocalBounds(), juce::Justification::centred, true);
+    }
+
+    void resized() override
+    {
+        // Layout and size child components relative to the parent bounds
+    }
+
+private:
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(LibraryComponent)
+};
