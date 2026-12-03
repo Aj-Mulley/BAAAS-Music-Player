@@ -45,6 +45,30 @@ private:
     juce::File getLibraryDirectory();
     void refreshLibraryList();
 
+
+    // =========================================================
+    // PLAYLIST FUNCTIONS
+    // =========================================================
+
+    void createPlaylist();
+    void addTrackToPlaylist();
+    void removeTrackFromPlaylist();
+    void loadPlaylist(int index);
+
+    void playNextTrack();
+    void playPreviousTrack();
+
+    void savePlaylists();
+    void loadPlaylists();
+
+    void updateShuffleButton();
+
+    void refreshPlaylistDisplay();
+    void playPlaylistTrack(int index);
+
+
+
+
     // =========================================================
     // ONLINE MUSIC INFORMATION
     // =========================================================
@@ -109,6 +133,79 @@ private:
     std::unique_ptr<juce::FileChooser> chooser;
 
     juce::Array<juce::File> libraryFiles; //maps combobox item ids to files
+
+
+    juce::TextButton playPlaylistButton;
+    juce::Label playbackSourceLabel;
+
+
+
+
+    // =========================================================
+    // SHUFFLE AND PLAYLISTS
+    // =========================================================
+
+    class PlaylistListModel : public juce::ListBoxModel
+    {
+    public:
+        explicit PlaylistListModel(MainComponent& owner)
+            : owner(owner)
+        {
+        }
+
+        int getNumRows() override;
+
+        void paintListBoxItem(
+            int rowNumber,
+            juce::Graphics& g,
+            int width,
+            int height,
+            bool rowIsSelected) override;        
+
+        void listBoxItemDoubleClicked(int row, const juce::MouseEvent&) override;
+
+        void selectedRowsChanged(int lastRowSelected) override;
+
+    private:
+        MainComponent& owner;
+    };
+
+    std::unique_ptr<PlaylistListModel> playlistListModel;
+
+
+    struct Playlist
+    {
+        juce::String name;
+        juce::Array<juce::File> tracks;
+    };
+
+    juce::OwnedArray<Playlist> playlists;
+
+    juce::ComboBox playlistBox;
+
+    juce::TextButton createPlaylistButton;
+    juce::TextButton addToPlaylistButton;
+    juce::TextButton removeFromPlaylistButton;
+
+    juce::TextButton shuffleButton;
+    juce::TextButton previousButton;
+    juce::TextButton nextButton;
+
+
+    juce::ListBox playlistListBox;
+    juce::TextButton deletePlaylistButton;
+
+    bool shuffleEnabled = false;
+
+    int currentPlaylistIndex = -1;
+    int currentTrackIndex = -1;
+    int selectedPlaylistTrackIndex = -1;
+
+    //automatic next song control
+    bool autoAdvancePending = false;
+    int autoAdvanceDelayTicks = 0;
+
+
 
     juce::ImageComponent soundIcon;
 
