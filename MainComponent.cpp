@@ -1823,7 +1823,7 @@ bool MainComponent::keyPressed(
     return false;
 }
 
-void MainComponent::libButtonClicked()
+void MainComponent::libButtonClicked()    // libButton function, calls openNewWindow to open the library
 {
     openNewWindow();
 }
