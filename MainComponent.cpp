@@ -8,6 +8,10 @@ MainComponent::MainComponent()
     openButton.onClick = [this] { openButtonClicked(); };
     addAndMakeVisible(openButton);
 
+    libButton.setButtonText(" Open Library ");
+    libButton.onClick = [this] {libButtonClicked(); };
+    addAndMakeVisible(libButton);
+
     playButton.setButtonText("Play");
     playButton.onClick = [this] { playButtonClicked(); };
     playButton.setColour(
@@ -634,6 +638,13 @@ void MainComponent::resized()
         getHeight() - 100,
         80,
         30
+    );
+
+    libButton.setBounds(
+        500,            // Shift Left Right
+        10,             // Height
+        130,            // Button Width
+        35
     );
 
     volumeSlider.setBounds(getWidth() - 90,
@@ -1810,6 +1821,11 @@ bool MainComponent::keyPressed(
     }
 
     return false;
+}
+
+void MainComponent::libButtonClicked()
+{
+    openNewWindow();
 }
 
 
