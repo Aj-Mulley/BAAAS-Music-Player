@@ -1811,3 +1811,99 @@ bool MainComponent::keyPressed(
 
     return false;
 }
+
+
+// =========================================================
+//  LIBRARY TAB
+// =========================================================
+
+LibraryComponent::LibraryComponent()
+{
+    setSize(800, 600);                              // 1. Set the initial window size
+
+    auto songs = MainComponent().getLibraryDirectory();
+    auto files = songs.findChildFiles( juce::File::findFiles, false );
+
+    std::vector<juce::TextButton *> mySongs; // Vector containing buttons
+
+    int i = 0;
+    int posX = 0;
+    int posY = 100;
+
+    for (auto& f : files)
+    {
+        if (posX > 600)             // Check X position
+        { posX = 0; posY += 100; }  // Begin new row
+
+        mySongs.push_back(new juce::TextButton());                  // Create a new button
+
+        mySongs[i]->setButtonText(f.getFileNameWithoutExtension()); // Set button text
+
+        mySongs[i]->onClick = [this] { MainComponent().trackSelected(); };
+
+        addAndMakeVisible(mySongs[i]);                              // Make button visible
+
+        mySongs[i]->setBounds(
+            posX,            // Shift Left-Right
+            posY,            // Shift Up-Down
+            130,             // Button Width
+            35               // 35  :)
+        );
+
+        // TODO:
+        // 
+        // IMAGES
+        // Add image vector & fill with album covers
+        // 
+        // ADD BUTTON FUNCTIONALITY
+        // Button should return index
+        // index should be sent to MainComponent
+        // file at selected index should be played
+        // Window should close
+
+        posX += 150; // Set x pos for next pass
+        ++i;         // Increment index count.
+
+    };
+}
+
+
+class MyCustomWindow : public juce::DocumentWindow
+{
+public:
+    MyCustomWindow(const juce::String& name)
+        : DocumentWindow(name,
+            juce::Desktop::getInstance().getDefaultLookAndFeel()
+            .findColour(juce::ResizableWindow::backgroundColourId),
+            DocumentWindow::allButtons)
+    {
+        // Create and set your content component
+        setContentOwned(new LibraryComponent, true);
+
+        // Configure window properties
+        setResizable(true, true);
+        centreWithSize(800, 600);
+        setVisible(true);
+    }
+
+    void closeButtonPressed() override
+    {
+        // Close and delete the window when the close button is clicked
+        clearContentComponent();
+        removeFromDesktop();
+        // If managed by unique_ptr, reset or delete here
+        setVisible(false);
+    }
+
+private:
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(MyCustomWindow)
+};
+
+
+std::unique_ptr<MyCustomWindow> newWindow;
+
+void MainComponent::openNewWindow()
+{
+    // Instantiate the window (use a member variable or heap pointer to persist it)
+    newWindow = std::make_unique<MyCustomWindow>("My New Window");
+}
