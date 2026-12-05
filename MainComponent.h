@@ -1,63 +1,10 @@
 #pragma once
 
-<<<<<<< HEAD
-=======
-#include <JuceHeader.h>
-// Functions Declarations
-class MainComponent : public juce::AudioAppComponent,
-    public juce::ChangeListener
-{
-public:
-    MainComponent();
-    ~MainComponent() override;
-
-    void prepareToPlay(int samplesPerBlockExpected, double sampleRate) override;
-    void getNextAudioBlock(const juce::AudioSourceChannelInfo& bufferToFill) override;
-    void releaseResources() override;
-
-    void paint(juce::Graphics& g) override;
-    void resized() override;
-
-    void changeListenerCallback(juce::ChangeBroadcaster* source) override;
-
-private:
-    enum TransportState
-    {
-        Stopped,
-        Starting,
-        Playing,
-        Stopping
-    };
-
-    void changeState(TransportState newState);
-    void openButtonClicked();
-    void playButtonClicked();
-
-    juce::TextButton openButton;
-    juce::TextButton playButton;
-
-    // Heavy Metal Volume Control
-    juce::Slider volumeSlider;
-    juce::Label volumeLabel;
-
-    juce::ImageComponent soundIcon;
-
-    juce::AudioFormatManager formatManager;
-    std::unique_ptr<juce::AudioFormatReaderSource> readerSource;
-    juce::AudioTransportSource transportSource;
-    TransportState state;
-
-    std::unique_ptr<juce::FileChooser> chooser;
-
-    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(MainComponent)
-};
-#pragma once
-
->>>>>>> parent of 7294d0b (Your fucking mom)
 #include <JuceHeader.h>
 //Functions Declarations 
 class MainComponent : public juce::AudioAppComponent,
-    public juce::ChangeListener
+    public juce::ChangeListener,
+    public juce::Timer
 {
 public:
     MainComponent();
@@ -71,8 +18,14 @@ public:
     void paint(juce::Graphics& g) override;
     void resized() override;
 
+    void timerCallback() override;
+
+    bool keyPressed(const juce::KeyPress& key) override;
+
     void changeListenerCallback(
         juce::ChangeBroadcaster* source) override;
+
+    void mouseDown(const juce::MouseEvent& event) override;
 
 private:
     enum TransportState
@@ -87,6 +40,8 @@ private:
     void changeState(TransportState newState);
     void openButtonClicked();
     void playButtonClicked();
+    void seekBySeconds(double seconds);
+    juce::String formatTime(double seconds);
     void trackSelected();
 
     juce::File getLibraryDirectory();
@@ -122,6 +77,11 @@ private:
     juce::ComboBox libraryBox;
 
     juce::Slider volumeSlider;
+    // SONG PROGRESS BAR
+    juce::Slider progressSlider;
+
+    juce::Label currentTimeLabel;
+    juce::Label totalTimeLabel;
     juce::Label volumeLabel;
 
 
@@ -143,6 +103,11 @@ private:
 
     juce::Label onlineStatusLabel;
 
+    juce::ImageComponent playIcon;
+    juce::ImageComponent pauseIcon;
+
+    juce::Colour lighterPurple = juce::Colour(0xff56009E);
+    juce::Colour purple = juce::Colour(0xff6800BD);
 
     juce::AudioFormatManager formatManager;
     juce::AudioTransportSource transportSource;
@@ -152,11 +117,8 @@ private:
 
     juce::Array<juce::File> libraryFiles; //maps combobox item ids to files
 
-<<<<<<< HEAD
     juce::ImageComponent soundIcon;
 
-=======
->>>>>>> parent of 7294d0b (Your fucking mom)
     TransportState state;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(MainComponent)
