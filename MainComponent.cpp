@@ -4,18 +4,38 @@ MainComponent::MainComponent()
     : state(Stopped),
     lyricsExpanded(false)
 {
+
+    setSize(1000, 1000);
+// =========================================================
+// SONG LIBERALARY
+// =========================================================
+
     openButton.setButtonText("Open...");
     openButton.onClick = [this] { openButtonClicked(); };
     addAndMakeVisible(openButton);
 
-    playButton.setButtonText("Play");
-    playButton.onClick = [this] { playButtonClicked(); };
-    playButton.setColour(
-        juce::TextButton::buttonColourId,
-        juce::Colours::green
-    );
-    playButton.setEnabled(false);
-    addAndMakeVisible(playButton);
+    libraryBox.setTextWhenNothingSelected("Library (empty)");
+    libraryBox.onChange = [this] { trackSelected(); };
+    addAndMakeVisible(libraryBox);
+
+    formatManager.registerBasicFormats();
+    transportSource.addChangeListener(this);
+
+// =========================================================
+// PLAY PAUSE 
+// =========================================================
+
+    auto playButton = juce::ImageCache::getFromMemory(BinaryData::Play_png, BinaryData::Play_pngSize);
+    playIcon.setImage(playButton, juce::RectanglePlacement::stretchToFit);
+    addAndMakeVisible(playIcon);
+    playIcon.setVisible(true);
+    playIcon.addMouseListener(this, true);
+
+    auto pauseButton = juce::ImageCache::getFromMemory(BinaryData::Pause_png, BinaryData::Pause_pngSize);
+    pauseIcon.setImage(pauseButton, juce::RectanglePlacement::stretchToFit);
+    addAndMakeVisible(pauseIcon);
+    pauseIcon.setVisible(false);
+    pauseIcon.addMouseListener(this, true);
 
 // =========================================================
 // SONG PROGRESS BAR
@@ -104,10 +124,6 @@ MainComponent::MainComponent()
     );
 
     addAndMakeVisible(totalTimeLabel);
-
-    libraryBox.setTextWhenNothingSelected("Library (empty)");
-    libraryBox.onChange = [this] { trackSelected(); };
-    addAndMakeVisible(libraryBox);
 
     formatManager.registerBasicFormats();
     transportSource.addChangeListener(this);
@@ -319,8 +335,6 @@ MainComponent::MainComponent()
     // Online lookup remains active, but its status text is hidden
     // (No addAndMakeVisible call for onlineStatusLabel.)
 
-
-    setSize(1100, 700);
 
     setAudioChannels(0, 2);
 
@@ -551,6 +565,11 @@ MainComponent::MainComponent()
 
     // Update playback progress 10 times per second
     startTimerHz(10);
+
+    //KEEP THIS AT THE BOTTOM
+    DBG("Your mom");
+    setSize(1100, 700);
+    resized();
 }
 
 
@@ -598,24 +617,31 @@ void MainComponent::releaseResources()
 
 void MainComponent::paint(juce::Graphics& g)
 {
-    g.fillAll(
-        getLookAndFeel().findColour(
-            juce::ResizableWindow::backgroundColourId
-        )
-    );
+    g.fillAll(juce::Colour(0xff171717));
+
 
     //volume bar background
-    g.setColour(juce::Colour(0xff56009E));
+    g.setColour(lighterPurple);
     g.drawRoundedRectangle(getWidth() - 100, 20, 100, getHeight() - 160, 10, 5);
-    g.setColour(juce::Colour(0xff6800BD));
+    g.setColour(purple);
     g.fillRoundedRectangle(getWidth() - 100, 20, 100, getHeight() - 160, 10);
 
     //play button background
-    g.setColour(juce::Colour(0xff56009E));
+    g.setColour(lighterPurple);
     g.drawRoundedRectangle(0, getHeight() - 120, getWidth(), getHeight(), 10, 5);
-    g.setColour(juce::Colour(0xff6800BD));
+    g.setColour(purple);
     g.fillRoundedRectangle(0, getHeight() - 120, getWidth(), getHeight(), 10);
 
+
+    if (albumArt.isNull() == false) {
+        //album cover background
+        g.setColour(lighterPurple);
+        g.drawRoundedRectangle((getWidth() / 2) - 150, albumArtComponent.getY(), 300, 300, 0, 10);
+        repaint();
+    }
+
+    g.setColour(juce::Colour(0xff000000));
+    g.drawRect(onlineStatusLabel.getX(), onlineStatusLabel.getY(), onlineStatusLabel.getWidth(), onlineStatusLabel.getHeight());
 }
 
 
@@ -628,14 +654,28 @@ void MainComponent::resized()
         30
     );
 
-    playButton.setBounds(
+    playIcon.setBounds(
         (getWidth() / 2) - 40,
         getHeight() - 100,
-        80,
+        60,
+        60
+    );
+
+    pauseIcon.setBounds(
+        (getWidth() / 2) - 40,
+        getHeight() - 100,
+        60,
+        60
+    );
+
+    libraryBox.setBounds(
+        10,
+        50,
+        300,
         30
     );
 
-    // =========================================================
+// =========================================================
 // CENTERED SONG PROGRESS BAR
 // =========================================================
 
@@ -646,30 +686,23 @@ void MainComponent::resized()
 
     currentTimeLabel.setBounds(
         progressX - 55,
-        getHeight() - 65,
+        getHeight() - 45,
         50,
         25
     );
 
     progressSlider.setBounds(
         (getWidth() - 500) / 2,
-        getHeight() - 55,
+        getHeight() - 35,
         500,
         20
     );
 
     totalTimeLabel.setBounds(
         progressX + progressWidth + 5,
-        getHeight() - 65,
+        getHeight() - 45,
         50,
         25
-    );
-
-    libraryBox.setBounds(
-        190,
-        10,
-        300,
-        30
     );
 
 
@@ -678,8 +711,8 @@ void MainComponent::resized()
     // =========================================================
 
     albumArtComponent.setBounds(
-        30,
-        70,
+        (getWidth() / 2) - (albumArtComponent.getWidth() / 2),
+        getHeight() - (getHeight() / 2 + albumArtComponent.getHeight()),
         300,
         300
     );
@@ -690,9 +723,9 @@ void MainComponent::resized()
     // =========================================================
 
     lyricsButton.setBounds(
-        30,
-        380,
-        300,
+        albumArtComponent.getX() + albumArtComponent.getWidth() + 20,
+        albumArtComponent.getY(),
+        260,
         35
     );
 
@@ -702,11 +735,11 @@ void MainComponent::resized()
         lyricsEditor.setVisible(true);
 
         lyricsEditor.setBounds(
-            30,
-            420,
-            300,
+            lyricsButton.getX(),
+            lyricsButton.getY() + 40,
+            260,
             juce::jmax(
-                0,
+                albumArtComponent.getHeight() - lyricsButton.getHeight(),
                 juce::jmin(150, getHeight() - 550)
             )
         );
@@ -729,22 +762,22 @@ void MainComponent::resized()
     // =========================================================
 
     songTitleLabel.setBounds(
-        350,
-        75,
+        (getWidth() / 2) - (songTitleLabel.getWidth() / 2),
+        albumArtComponent.getY() + albumArtComponent.getHeight() + 30,
         500,
         40
     );
 
     artistLabel.setBounds(
-        350,
-        120,
+        (getWidth() / 2) - (artistLabel.getWidth() / 2),
+        albumArtComponent.getY() + albumArtComponent.getHeight() + 60,
         500,
         30
     );
 
     albumLabel.setBounds(
-        350,
-        155,
+        (getWidth() / 2) - (albumLabel.getWidth() / 2),
+        albumArtComponent.getY() + albumArtComponent.getHeight() + 80,
         500,
         30
     );
@@ -761,13 +794,6 @@ void MainComponent::resized()
     // =========================================================
     // VOLUME
     // =========================================================
-
-    playButton.setBounds(
-        (getWidth() / 2) - 40,
-        getHeight() - 100,
-        80,
-        30
-    );
 
     volumeSlider.setBounds(getWidth() - 90,
         getHeight() - 360,
@@ -893,11 +919,8 @@ void MainComponent::changeState(
     switch (state)
     {
     case Stopped:
-        playButton.setButtonText("Play");
-        playButton.setColour(
-            juce::TextButton::buttonColourId,
-            juce::Colours::green
-        );
+        playIcon.setVisible(true);
+        pauseIcon.setVisible(false);
         break;
 
     case Starting:
@@ -906,11 +929,9 @@ void MainComponent::changeState(
         break;
 
     case Playing:
-        playButton.setButtonText("Pause");
-        playButton.setColour(
-            juce::TextButton::buttonColourId,
-            juce::Colours::red
-        );
+        playIcon.setVisible(false);
+        pauseIcon.setVisible(true);
+        break;
         break;
 
     case Stopping:
@@ -1921,6 +1942,23 @@ void MainComponent::playButtonClicked()
         changeState(Stopping);
 }
 
+void MainComponent::mouseDown(const juce::MouseEvent& event)
+{
+    auto location = event.getMouseDownPosition();
+    auto clickBounds = playIcon.getLocalBounds();
+    if (clickBounds.contains(location.getX(), location.getY()) && playIcon.isVisible() == true)
+    {
+        playIcon.setVisible(false);
+        pauseIcon.setVisible(true);
+        changeState(Starting);
+    }
+    else {
+        playIcon.setVisible(true);
+        pauseIcon.setVisible(false);
+        changeState(Stopping);
+    }
+}
+
 // =========================================================
 // FORMAT TIME: 00:00
 // =========================================================
@@ -2058,12 +2096,21 @@ void MainComponent::seekBySeconds(double seconds)
 bool MainComponent::keyPressed(
     const juce::KeyPress& key)
 {
+    // SPACEBAR: PLAY / PAUSE
+    if (key == juce::KeyPress::spaceKey)
+    {
+        playButtonClicked();
+        return true;
+    }
+
+    // LEFT ARROW: REWIND 10 SECONDS
     if (key == juce::KeyPress::leftKey)
     {
         seekBySeconds(-10.0);
         return true;
     }
 
+    // RIGHT ARROW: FORWARD 10 SECONDS
     if (key == juce::KeyPress::rightKey)
     {
         seekBySeconds(10.0);

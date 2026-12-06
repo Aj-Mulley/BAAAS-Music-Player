@@ -25,6 +25,8 @@ public:
     void changeListenerCallback(
         juce::ChangeBroadcaster* source) override;
 
+    void mouseDown(const juce::MouseEvent& event) override;
+
 private:
     enum TransportState
     {
@@ -125,6 +127,11 @@ private:
 
     juce::Label onlineStatusLabel;
 
+    juce::ImageComponent playIcon;
+    juce::ImageComponent pauseIcon;
+
+    juce::Colour lighterPurple = juce::Colour(0xff56009E);
+    juce::Colour purple = juce::Colour(0xff6800BD);
 
     juce::AudioFormatManager formatManager;
     juce::AudioTransportSource transportSource;
