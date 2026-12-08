@@ -17,9 +17,9 @@ MainComponent::MainComponent()
     playButton.setEnabled(false);
     addAndMakeVisible(playButton);
 
-// =========================================================
-// SONG PROGRESS BAR
-// =========================================================
+    // =========================================================
+    // SONG PROGRESS BAR
+    // =========================================================
 
     progressSlider.setSliderStyle(
         juce::Slider::LinearHorizontal
@@ -199,6 +199,18 @@ MainComponent::MainComponent()
     );
 
     addAndMakeVisible(albumArtComponent);
+
+
+    // =========================================================
+    // AUDIO SPECTRUM VISUALIZER
+    // =========================================================
+
+    audioVisualizer.setColours(
+        juce::Colours::black,
+        juce::Colours::violet
+    );
+
+    addAndMakeVisible(audioVisualizer);
 
 
     // =========================================================
@@ -547,10 +559,16 @@ MainComponent::MainComponent()
 
     // Keyboard controls
     setWantsKeyboardFocus(true);
-    grabKeyboardFocus();
 
     // Update playback progress 10 times per second
     startTimerHz(10);
+}
+
+
+void MainComponent::visibilityChanged()
+{
+    if (isShowing())
+        grabKeyboardFocus();
 }
 
 
@@ -583,10 +601,12 @@ void MainComponent::getNextAudioBlock(
     if (transportSource.getTotalLength() <= 0)
     {
         bufferToFill.clearActiveBufferRegion();
+        audioVisualizer.pushBuffer(bufferToFill);
         return;
     }
 
     transportSource.getNextAudioBlock(bufferToFill);
+    audioVisualizer.pushBuffer(bufferToFill);
 }
 
 
@@ -747,6 +767,13 @@ void MainComponent::resized()
         155,
         500,
         30
+    );
+
+    audioVisualizer.setBounds(
+        getWidth() - 245,
+        getHeight() - 100,
+        230,
+        90
     );
 
 
@@ -1128,7 +1155,7 @@ bool MainComponent::loadTrack(
         juce::dontSendNotification
     );
 
-    
+
     playButton.setButtonText("Play");
 
     playButton.setColour(
@@ -2409,7 +2436,7 @@ int MainComponent::PlaylistListModel::getNumRows()
     return playlist->tracks.size();
 }
 
-    
+
 void MainComponent::PlaylistListModel::paintListBoxItem(
     int rowNumber,
     juce::Graphics& g,
@@ -2487,5 +2514,4 @@ void MainComponent::PlaylistListModel::selectedRowsChanged(
 {
     owner.selectedPlaylistTrackIndex = lastRowSelected;
 }
-
 
