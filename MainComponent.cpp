@@ -8,6 +8,10 @@ MainComponent::MainComponent()
     openButton.onClick = [this] { openButtonClicked(); };
     addAndMakeVisible(openButton);
 
+    libButton.setButtonText(" Open Library ");
+    libButton.onClick = [this] {libButtonClicked(); };
+    addAndMakeVisible(libButton);
+
     playButton.setButtonText("Play");
     playButton.onClick = [this] { playButtonClicked(); };
     playButton.setColour(
@@ -794,6 +798,13 @@ void MainComponent::resized()
         getHeight() - 100,
         80,
         30
+    );
+
+    libButton.setBounds(
+        500,            // Shift Left Right
+        10,             // Height
+        130,            // Button Width
+        35
     );
 
     volumeSlider.setBounds(getWidth() - 90,
@@ -2100,418 +2111,103 @@ bool MainComponent::keyPressed(
     return false;
 }
 
-void MainComponent::updateShuffleButton()
+void MainComponent::libButtonClicked()    // libButton function, calls openNewWindow to open the library
 {
-    shuffleButton.setButtonText(
-        shuffleEnabled ? "Shuffle ON" : "Shuffle OFF"
-    );
-
-    shuffleButton.setColour(
-        juce::TextButton::buttonColourId,
-        shuffleEnabled
-        ? juce::Colours::darkgreen
-        : juce::Colours::darkgrey
-    );
+    openNewWindow();
 }
 
 
+// =========================================================
+//  LIBRARY TAB
+// =========================================================
 
-
-
-
-void MainComponent::playNextTrack()
+LibraryComponent::LibraryComponent()
 {
-    // Check selected playlist
-    if (currentPlaylistIndex < 0 ||
-        currentPlaylistIndex >= playlists.size())
-        return;
+    setSize(800, 600);                              // 1. Set the initial window size
 
-    auto* playlist =
-        playlists[currentPlaylistIndex];
+    auto songs = MainComponent().getLibraryDirectory();
+    auto files = songs.findChildFiles( juce::File::findFiles, false );
 
-    if (playlist->tracks.isEmpty())
-        return;
+    std::vector<juce::TextButton *> mySongs; // Vector containing buttons
 
-    int numberOfTracks =
-        playlist->tracks.size();
+    int i = 0;
+    int posX = 0;
+    int posY = 100;
 
-    int nextIndex = currentTrackIndex;
-
-    // Shuffle mode
-    if (shuffleEnabled && numberOfTracks > 1)
+    for (auto& f : files)
     {
-        juce::Random random;
+        if (posX > 600)             // Check X position
+        { posX = 0; posY += 100; }  // Begin new row
 
-        do
-        {
-            nextIndex = random.nextInt(numberOfTracks);
+        mySongs.push_back(new juce::TextButton());                  // Create a new button
 
-        } while (nextIndex == currentTrackIndex);
-    }
-    else
-    {
-        nextIndex =
-            (currentTrackIndex + 1) % numberOfTracks;
-    }
+        mySongs[i]->setButtonText(f.getFileNameWithoutExtension()); // Set button text
 
-    // Try to load the next valid track
-    for (int i = 0; i < numberOfTracks; ++i)
-    {
-        if (playlist->tracks[nextIndex].existsAsFile())
-        {
-            if (loadTrack(playlist->tracks[nextIndex]))
-            {
-                currentTrackIndex = nextIndex;
+        mySongs[i]->onClick = [this] { MainComponent().trackSelected(); };
 
-                playbackSourceLabel.setText(
-                    "Playing from: " + playlist->name,
-                    juce::dontSendNotification
-                );
+        addAndMakeVisible(mySongs[i]);                              // Make button visible
 
-                changeState(Starting);
-
-                return;
-            }
-        }
-
-        nextIndex = (nextIndex + 1) % numberOfTracks;
-    }
-
-    // No playable tracks found
-    state = Stopped;
-}
-
-
-
-void MainComponent::playPreviousTrack()
-{
-    if (currentPlaylistIndex < 0 ||
-        currentPlaylistIndex >= playlists.size())
-        return;
-
-    auto* playlist = playlists[currentPlaylistIndex];
-
-    if (playlist->tracks.isEmpty())
-        return;
-
-    currentTrackIndex =
-        (currentTrackIndex - 1 +
-            playlist->tracks.size()) %
-        playlist->tracks.size();
-
-    loadTrack(playlist->tracks[currentTrackIndex]);
-
-    changeState(Starting);
-}
-
-
-
-void MainComponent::playPlaylistTrack(int index)
-{
-    if (currentPlaylistIndex < 0 ||
-        currentPlaylistIndex >= playlists.size())
-        return;
-
-    auto* playlist =
-        playlists[currentPlaylistIndex];
-
-    if (index < 0 ||
-        index >= playlist->tracks.size())
-        return;
-
-    if (loadTrack(playlist->tracks[index]))
-    {
-        currentTrackIndex = index;
-
-        playbackSourceLabel.setText(
-            "Playing from: " + playlist->name,
-            juce::dontSendNotification
+        mySongs[i]->setBounds(
+            posX,            // Shift Left-Right
+            posY,            // Shift Up-Down
+            130,             // Button Width
+            35               // 35  :)
         );
 
-        changeState(Starting);
-    }
+        // TODO:
+        // 
+        // IMAGES
+        // Add image vector & fill with album covers
+        // 
+        // ADD BUTTON FUNCTIONALITY
+        // Button should return index
+        // index should be sent to MainComponent
+        // file at selected index should be played
+        // Window should close
+
+        posX += 150; // Set x pos for next pass
+        ++i;         // Increment index count.
+
+    };
 }
 
 
-
-
-void MainComponent::createPlaylist()
+class MyCustomWindow : public juce::DocumentWindow
 {
-    auto* alert = new juce::AlertWindow(
-        "Create Playlist",
-        "Enter playlist name:",
-        juce::MessageBoxIconType::NoIcon
-    );
-
-    alert->addTextEditor(
-        "playlistName",
-        "My Playlist",
-        "Playlist name:"
-    );
-
-    alert->addButton("Create", 1);
-    alert->addButton("Cancel", 0);
-
-    alert->enterModalState(
-        true,
-        juce::ModalCallbackFunction::create(
-            [this, alert](int result)
-            {
-                if (result == 1)
-                {
-                    auto name = alert->getTextEditorContents(
-                        "playlistName"
-                    ).trim();
-
-                    if (name.isNotEmpty())
-                    {
-                        auto* playlist = new Playlist();
-
-                        playlist->name = name;
-
-                        playlists.add(playlist);
-
-                        refreshPlaylistDisplay();
-
-                        playlistBox.addItem(
-                            playlist->name,
-                            playlists.size()
-                        );
-
-                        playlistBox.setSelectedId(
-                            playlists.size()
-                        );
-
-                        savePlaylists();
-                        refreshPlaylistDisplay();
-                    }
-                }
-
-                delete alert;
-            }
-        ),
-        true
-    );
-}
-
-
-
-void MainComponent::addTrackToPlaylist()
-{
-    if (currentPlaylistIndex < 0 ||
-        currentPlaylistIndex >= playlists.size())
-        return;
-
-    auto* playlist = playlists[currentPlaylistIndex];
-
-    int index = libraryBox.getSelectedId() - 1;
-
-    if (index < 0 || index >= libraryFiles.size())
-        return;
-
-    auto file = libraryFiles[index];
-
-    if (!playlist->tracks.contains(file))
+public:
+    MyCustomWindow(const juce::String& name)
+        : DocumentWindow(name,
+            juce::Desktop::getInstance().getDefaultLookAndFeel()
+            .findColour(juce::ResizableWindow::backgroundColourId),
+            DocumentWindow::allButtons)
     {
-        playlist->tracks.add(file);
-        savePlaylists();
-        refreshPlaylistDisplay();
+        // Create and set your content component
+        setContentOwned(new LibraryComponent, true);
+
+        // Configure window properties
+        setResizable(true, true);
+        centreWithSize(800, 600);
+        setVisible(true);
     }
-}
 
-
-void MainComponent::removeTrackFromPlaylist()
-{
-    if (currentPlaylistIndex < 0 ||
-        currentPlaylistIndex >= playlists.size())
-        return;
-
-    auto* playlist = playlists[currentPlaylistIndex];
-
-    int selectedIndex = selectedPlaylistTrackIndex;
-
-    if (selectedIndex < 0 ||
-        selectedIndex >= playlist->tracks.size())
-        return;
-
-    playlist->tracks.remove(selectedIndex);
-
-    // Adjust currently playing track index if necessary
-    if (currentTrackIndex == selectedIndex)
-        currentTrackIndex = -1;
-
-    else if (currentTrackIndex > selectedIndex)
-        --currentTrackIndex;
-
-    selectedPlaylistTrackIndex = -1;
-
-    savePlaylists();
-    refreshPlaylistDisplay();
-}
-
-
-void MainComponent::loadPlaylist(int index)
-{
-    if (index < 0 || index >= playlists.size())
-        return;
-
-    currentPlaylistIndex = index;
-    currentTrackIndex = -1;
-
-    refreshPlaylistDisplay();
-}
-
-
-
-void MainComponent::savePlaylists()
-{
-    auto file = getLibraryDirectory()
-        .getChildFile("playlists.txt");
-
-    juce::String content;
-
-    for (auto* playlist : playlists)
+    void closeButtonPressed() override
     {
-        content += "[PLAYLIST]\n";
-        content += playlist->name + "\n";
-
-        for (auto& track : playlist->tracks)
-            content += track.getFullPathName() + "\n";
+        // Close and delete the window when the close button is clicked
+        clearContentComponent();
+        removeFromDesktop();
+        // If managed by unique_ptr, reset or delete here
+        setVisible(false);
     }
 
-    file.replaceWithText(content);
-}
+private:
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(MyCustomWindow)
+};
 
 
-void MainComponent::loadPlaylists()
+std::unique_ptr<MyCustomWindow> newWindow;
+
+void MainComponent::openNewWindow()
 {
-    auto file = getLibraryDirectory()
-        .getChildFile("playlists.txt");
-
-    if (!file.existsAsFile())
-        return;
-
-    auto lines = juce::StringArray::fromLines(
-        file.loadFileAsString()
-    );
-
-    Playlist* currentPlaylist = nullptr;
-
-    for (auto& line : lines)
-    {
-        if (line == "[PLAYLIST]")
-        {
-            currentPlaylist = new Playlist();
-            playlists.add(currentPlaylist);
-        }
-        else if (currentPlaylist != nullptr &&
-            currentPlaylist->name.isEmpty())
-        {
-            currentPlaylist->name = line;
-
-            playlistBox.addItem(
-                line,
-                playlists.size()
-            );
-        }
-        else if (currentPlaylist != nullptr)
-        {
-            juce::File track(line);
-
-            if (track.existsAsFile())
-                currentPlaylist->tracks.add(track);
-        }
-    }
+    // Instantiate the window (use a member variable or heap pointer to persist it)
+    newWindow = std::make_unique<MyCustomWindow>("My New Window");
 }
-
-
-int MainComponent::PlaylistListModel::getNumRows()
-{
-    if (owner.currentPlaylistIndex < 0 || owner.currentPlaylistIndex >= owner.playlists.size())
-    {
-        return 0;
-    }
-    auto* playlist =
-        owner.playlists[owner.currentPlaylistIndex];
-    return playlist->tracks.size();
-}
-
-
-void MainComponent::PlaylistListModel::paintListBoxItem(
-    int rowNumber,
-    juce::Graphics& g,
-    int width,
-    int height,
-    bool rowIsSelected)
-{
-    if (owner.currentPlaylistIndex < 0 ||
-        owner.currentPlaylistIndex >= owner.playlists.size())
-        return;
-
-    auto* playlist =
-        owner.playlists[owner.currentPlaylistIndex];
-
-    if (rowNumber < 0 ||
-        rowNumber >= playlist->tracks.size())
-        return;
-
-    // background color
-    if (rowIsSelected)
-        g.fillAll(juce::Colour(0xff333333));
-    else
-        g.fillAll(juce::Colour(0xff181818));
-
-    // song filename
-    auto file = playlist->tracks[rowNumber];
-
-    juce::String songName =
-        file.getFileNameWithoutExtension();
-
-    // text colour
-    g.setColour(juce::Colours::white);
-
-    // draw song name
-    g.setFont(16.0f);
-
-    g.drawText(
-        songName,
-        15,
-        0,
-        width - 30,
-        height,
-        juce::Justification::centredLeft
-    );
-
-    // separator line
-    g.setColour(juce::Colour(0xff444444));
-
-    g.drawHorizontalLine(
-        height - 1,
-        10.0f,
-        static_cast<float>(width - 10)
-    );
-}
-
-void MainComponent::PlaylistListModel::listBoxItemDoubleClicked(
-    int row,
-    const juce::MouseEvent&)
-{
-    owner.playPlaylistTrack(row);
-}
-
-
-void MainComponent::refreshPlaylistDisplay()
-{
-    playlistListBox.updateContent();
-
-    playlistListBox.deselectAllRows();
-
-    playlistListBox.repaint();
-}
-
-void MainComponent::PlaylistListModel::selectedRowsChanged(
-    int lastRowSelected)
-{
-    owner.selectedPlaylistTrackIndex = lastRowSelected;
-}
-
