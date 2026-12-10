@@ -22,8 +22,8 @@ MainComponent::MainComponent()
     addAndMakeVisible(playButton);
 
     // =========================================================
-// SONG PROGRESS BAR
-// =========================================================
+    // SONG PROGRESS BAR
+    // =========================================================
 
     progressSlider.setSliderStyle(
         juce::Slider::LinearHorizontal
@@ -35,6 +35,9 @@ MainComponent::MainComponent()
         0,
         0
     );
+
+    progressSlider.setRange(0.0, 1.0, 0.01);
+
 
     progressSlider.setRange(0.0, 1.0, 0.01);
     progressSlider.setValue(0.0);
@@ -56,19 +59,17 @@ MainComponent::MainComponent()
 
     progressSlider.setWantsKeyboardFocus(false);
 
-    progressSlider.onValueChange = [this]
+    progressSlider.onDragEnd = [this]
         {
             if (transportSource.getLengthInSeconds() > 0.0)
             {
-                transportSource.setPosition(
-                    progressSlider.getValue()
-                );
+                double newPosition = progressSlider.getValue();
+
+                transportSource.setPosition(newPosition);
             }
         };
 
     addAndMakeVisible(progressSlider);
-
-    progressSlider.setSliderStyle(juce::Slider::LinearHorizontal);
 
 
     // CURRENT TIME
@@ -205,6 +206,18 @@ MainComponent::MainComponent()
 
 
     // =========================================================
+    // AUDIO SPECTRUM VISUALIZER
+    // =========================================================
+
+    audioVisualizer.setColours(
+        juce::Colours::black,
+        juce::Colours::violet
+    );
+
+    addAndMakeVisible(audioVisualizer);
+
+
+    // =========================================================
     // LYRICS TAB
     // =========================================================
 
@@ -319,7 +332,7 @@ MainComponent::MainComponent()
         juce::Justification::centred
     );
 
-    // Online lookup remains active, but its status text is hidden.
+    // Online lookup remains active, but its status text is hidden
     // (No addAndMakeVisible call for onlineStatusLabel.)
 
 
@@ -416,12 +429,150 @@ MainComponent::MainComponent()
 
     addAndMakeVisible(volumeLabel);
 
+
+    //shuffle, previous, next buttons
+
+    shuffleButton.setButtonText("Shuffle OFF");
+
+    shuffleButton.onClick = [this]
+        {
+            shuffleEnabled = !shuffleEnabled;
+            updateShuffleButton();
+        };
+
+    addAndMakeVisible(shuffleButton);
+
+
+    previousButton.setButtonText("|<");
+
+    previousButton.onClick = [this]
+        {
+            playPreviousTrack();
+        };
+    addAndMakeVisible(previousButton);
+
+
+    nextButton.setButtonText(">|");
+
+    nextButton.onClick = [this]
+        {
+            playNextTrack();
+        };
+    addAndMakeVisible(nextButton);
+
+    playPlaylistButton.setButtonText("Play Playlist");
+
+    playPlaylistButton.onClick = [this]
+        {
+            if (currentPlaylistIndex >= 0 &&
+                currentPlaylistIndex < playlists.size())
+            {
+                playPlaylistTrack(0);
+            }
+        };
+
+    addAndMakeVisible(playPlaylistButton);
+
+
+    //playlist dropdown menu
+
+
+
+    playlistBox.setTextWhenNothingSelected(
+        "Select Playlist"
+    );
+
+    playlistBox.onChange = [this]
+        {
+            int index = playlistBox.getSelectedId() - 1;
+
+            if (index >= 0)
+                loadPlaylist(index);
+        };
+    addAndMakeVisible(playlistBox);
+
+    playlistListModel =
+        std::make_unique<PlaylistListModel>(*this);
+
+    playlistListBox.setModel(
+        playlistListModel.get()
+    );
+
+    addAndMakeVisible(playlistListBox);
+
+    playlistListBox.setRowHeight(45);
+
+    playlistListBox.setColour(
+        juce::ListBox::backgroundColourId,
+        juce::Colours::black
+    );
+
+    playlistListBox.setColour(
+        juce::ListBox::outlineColourId,
+        juce::Colours::darkgrey
+    );
+
+    playlistListBox.setOutlineThickness(1);
+
+    addAndMakeVisible(playlistListBox);
+
+
+
+
+    //create playlist button
+
+    createPlaylistButton.setButtonText("New Playlist");
+
+    createPlaylistButton.onClick = [this]
+        {
+            createPlaylist();
+            refreshPlaylistDisplay();
+        };
+
+    addAndMakeVisible(createPlaylistButton);
+
+
+
+    //add and remove song buttons
+
+    addToPlaylistButton.setButtonText("Add Song");
+
+    addToPlaylistButton.onClick = [this]
+        {
+            addTrackToPlaylist();
+            refreshPlaylistDisplay();
+        };
+
+    addAndMakeVisible(addToPlaylistButton);
+
+    removeFromPlaylistButton.setButtonText("Remove Song");
+
+    removeFromPlaylistButton.onClick = [this]
+        {
+            removeTrackFromPlaylist();
+            refreshPlaylistDisplay();
+        };
+
+    addAndMakeVisible(removeFromPlaylistButton);
+
+
+    // load playlists
+    loadPlaylists();
+
+
+
     // Keyboard controls
     setWantsKeyboardFocus(true);
-    grabKeyboardFocus();
 
     // Update playback progress 10 times per second
     startTimerHz(10);
+}
+
+
+void MainComponent::visibilityChanged()
+{
+    if (isShowing())
+        grabKeyboardFocus();
 }
 
 
@@ -454,10 +605,12 @@ void MainComponent::getNextAudioBlock(
     if (transportSource.getTotalLength() <= 0)
     {
         bufferToFill.clearActiveBufferRegion();
+        audioVisualizer.pushBuffer(bufferToFill);
         return;
     }
 
     transportSource.getNextAudioBlock(bufferToFill);
+    audioVisualizer.pushBuffer(bufferToFill);
 }
 
 
@@ -620,6 +773,13 @@ void MainComponent::resized()
         30
     );
 
+    audioVisualizer.setBounds(
+        getWidth() - 245,
+        getHeight() - 100,
+        230,
+        90
+    );
+
 
     // =========================================================
     // ONLINE STATUS
@@ -659,6 +819,91 @@ void MainComponent::resized()
         30,
         30
     );
+
+    //playlist controls
+
+    playlistBox.setBounds(
+        getWidth() - 500,
+        10,
+        200,
+        30
+    );
+
+    createPlaylistButton.setBounds(
+        getWidth() - 275,
+        10,
+        140,
+        30
+    );
+
+    addToPlaylistButton.setBounds(
+        getWidth() - 275,
+        50,
+        140,
+        30
+    );
+
+    removeFromPlaylistButton.setBounds(
+        getWidth() - 275,
+        90,
+        140,
+        30
+    );
+
+    playlistListBox.setBounds(
+        getWidth() - 475,
+        getHeight() - 500,
+        350,
+        350
+    );
+
+    // previous/next/shuffle
+    previousButton.setBounds(
+        getWidth() / 2 - 230,
+        getHeight() - 100,
+        55,
+        30
+    );
+
+    nextButton.setBounds(
+        getWidth() / 2 - 165,
+        getHeight() - 100,
+        55,
+        30
+    );
+
+    playButton.setBounds(
+        getWidth() / 2 - 40,
+        getHeight() - 100,
+        80,
+        30
+    );
+
+    shuffleButton.setBounds(
+        getWidth() / 2 + 100,
+        getHeight() - 100,
+        110,
+        30
+    );
+
+
+    // playlist song display
+
+    playPlaylistButton.setBounds(
+        getWidth() - 275,
+        130,
+        140,
+        30
+    );
+
+    playbackSourceLabel.setBounds(
+        350,
+        195,
+        500,
+        25
+    );
+
+
 }
 
 
@@ -745,6 +990,8 @@ void MainComponent::refreshLibraryList()
     for (auto& f : files)
     {
         if (f.getFileName() == ".gitkeep")
+            continue;
+        if (f.getFileName() == "playlists.txt")
             continue;
 
         libraryFiles.add(f);
@@ -892,6 +1139,11 @@ bool MainComponent::loadTrack(
     transportSource.setPosition(0.0);
     state = Stopped;
 
+    // Reset automatic next-track detection
+    autoAdvancePending = false;
+    autoAdvanceDelayTicks = 0;
+
+
     // Reset progress display for new track
     progressSlider.setRange(
         0.0,
@@ -923,6 +1175,22 @@ bool MainComponent::loadTrack(
     );
 
     playButton.setEnabled(true);
+
+    playbackSourceLabel.setText(
+        "Playing from: Library",
+        juce::dontSendNotification
+    );
+
+    playbackSourceLabel.setColour(
+        juce::Label::textColourId,
+        juce::Colours::lightgrey
+    );
+
+    playbackSourceLabel.setJustificationType(
+        juce::Justification::centred
+    );
+
+    addAndMakeVisible(playbackSourceLabel);
 
 
     // =========================================================
@@ -1568,6 +1836,11 @@ void MainComponent::trackSelected()
     auto index =
         libraryBox.getSelectedId() - 1;
 
+    playbackSourceLabel.setText(
+        "Playing from: Library",
+        juce::dontSendNotification
+    );
+
     if (index >= 0 &&
         index < static_cast<int>(
             libraryFiles.size()))
@@ -1712,6 +1985,10 @@ juce::String MainComponent::formatTime(double seconds)
 // UPDATE PROGRESS BAR
 // =========================================================
 
+
+
+
+
 void MainComponent::timerCallback()
 {
     double totalTime =
@@ -1721,45 +1998,65 @@ void MainComponent::timerCallback()
         transportSource.getCurrentPosition();
 
     if (totalTime <= 0.0)
-    {
-        currentTimeLabel.setText(
-            "00:00",
-            juce::dontSendNotification
-        );
+        return;
 
-        totalTimeLabel.setText(
-            "00:00",
-            juce::dontSendNotification
-        );
+    //wait 1 second after song ends
+
+    if (autoAdvancePending)
+    {
+        --autoAdvanceDelayTicks;
+
+        if (autoAdvanceDelayTicks <= 0)
+        {
+            autoAdvancePending = false;
+
+            // Play the next playlist track
+            playNextTrack();
+        }
 
         return;
     }
 
-    // Update progress range
+    //detect end of song
+
+    if (!transportSource.isPlaying() &&
+        currentTime >= totalTime - 0.15)
+    {
+        autoAdvancePending = true;
+
+        // Timer runs at 10Hz.
+        // 10 ticks = approximately 1 second.
+        autoAdvanceDelayTicks = 10;
+
+        return;
+    }
+
+    //update progress bar
     progressSlider.setRange(
         0.0,
         totalTime,
         0.01
     );
 
-    // Update slider without triggering seeking
-    progressSlider.setValue(
-        currentTime,
-        juce::dontSendNotification
-    );
+    if (!progressSlider.isMouseButtonDown())
+    {
+        progressSlider.setValue(
+            currentTime,
+            juce::dontSendNotification
+        );
+    }
 
-    // Update elapsed time
     currentTimeLabel.setText(
         formatTime(currentTime),
         juce::dontSendNotification
     );
 
-    // Update total duration
     totalTimeLabel.setText(
         formatTime(totalTime),
         juce::dontSendNotification
     );
 }
+
 
 
 // =========================================================
@@ -1799,21 +2096,12 @@ void MainComponent::seekBySeconds(double seconds)
 bool MainComponent::keyPressed(
     const juce::KeyPress& key)
 {
-    // SPACEBAR: PLAY / PAUSE
-    if (key == juce::KeyPress::spaceKey)
-    {
-        playButtonClicked();
-        return true;
-    }
-
-    // LEFT ARROW: REWIND 10 SECONDS
     if (key == juce::KeyPress::leftKey)
     {
         seekBySeconds(-10.0);
         return true;
     }
 
-    // RIGHT ARROW: FORWARD 10 SECONDS
     if (key == juce::KeyPress::rightKey)
     {
         seekBySeconds(10.0);
