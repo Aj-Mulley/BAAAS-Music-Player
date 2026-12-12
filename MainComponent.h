@@ -178,10 +178,9 @@ public:
     void changeListenerCallback(
         juce::ChangeBroadcaster* source) override;
 
-    void trackSelected();
-
-    juce::File getLibraryDirectory();
-
+    void trackSelected();                         //
+                                                              // Made Public for Library window
+    juce::File getLibraryDirectory();       //
 private:
     enum TransportState
     {
@@ -194,13 +193,19 @@ private:
     bool loadTrack(const juce::File& file);
     void changeState(TransportState newState);
     void openButtonClicked();
-    void libButtonClicked();     // Calls openNewWindow
     void playButtonClicked();
-    void openNewWindow();        // Opens library window
     void seekBySeconds(double seconds);
     juce::String formatTime(double seconds);
-
     void refreshLibraryList();
+
+
+    // =========================================================
+    // PLAYLIST FUNCTIONS
+    // =========================================================
+
+    void libButtonClicked();
+    void openNewWindow();
+    juce::TextButton libButton;
 
 
     // =========================================================
@@ -253,7 +258,6 @@ private:
     // Heavy Metal Volume Control
     juce::TextButton openButton;
     juce::TextButton playButton;
-    juce::TextButton libButton;
     juce::ComboBox libraryBox;
 
     juce::Slider volumeSlider;
@@ -375,6 +379,7 @@ private:
 };
 
 
+// Library Window Component
 class LibraryComponent : public juce::Component
 {
 public:
