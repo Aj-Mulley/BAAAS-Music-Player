@@ -178,6 +178,9 @@ public:
     void changeListenerCallback(
         juce::ChangeBroadcaster* source) override;
 
+    void trackSelected();                         //
+                                                              // Made Public for Library window
+    juce::File getLibraryDirectory();       //
 private:
     enum TransportState
     {
@@ -193,10 +196,16 @@ private:
     void playButtonClicked();
     void seekBySeconds(double seconds);
     juce::String formatTime(double seconds);
-    void trackSelected();
-
-    juce::File getLibraryDirectory();
     void refreshLibraryList();
+
+
+    // =========================================================
+    // PLAYLIST FUNCTIONS
+    // =========================================================
+
+    void libButtonClicked();
+    void openNewWindow();
+    juce::TextButton libButton;
 
 
     // =========================================================
@@ -367,4 +376,34 @@ private:
     TransportState state;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(MainComponent)
+};
+
+
+// Library Window Component
+class LibraryComponent : public juce::Component
+{
+public:
+    LibraryComponent();
+
+    ~LibraryComponent() override {}
+
+    void paint(juce::Graphics& g) override
+    {
+        // Clear the background
+        g.fillAll(getLookAndFeel().findColour(juce::ResizableWindow::backgroundColourId));
+
+        // Draw custom vector graphics/text
+        g.setFont(juce::FontOptions(16.0f));
+        g.setColour(juce::Colours::white);
+        g.drawText("Your Library!", getLocalBounds(), juce::Justification::centred, true);
+    }
+
+    void resized() override
+    {
+        // Layout and size child components relative to the parent bounds
+    }
+
+private:
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(LibraryComponent)
 };
