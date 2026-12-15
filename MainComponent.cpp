@@ -1,4 +1,5 @@
 #include "MainComponent.h"
+#include "TicketMaster.h"
 
 MainComponent::MainComponent()
     : state(Stopped),
@@ -9,8 +10,12 @@ MainComponent::MainComponent()
     addAndMakeVisible(openButton);
 
     libButton.setButtonText(" Open Library ");
-    libButton.onClick = [this] {libButtonClicked(); };  // Library Button
-    //addAndMakeVisible(libButton);
+    libButton.onClick = [this] {libButtonClicked(); };
+    addAndMakeVisible(libButton);
+
+    TicketButton.setButtonText(" Open Ticketmaster ");
+    TicketButton.onClick = [this] {TicketButtonClicked(); };
+    addAndMakeVisible(TicketButton);
 
     playButton.setButtonText("Play");
     playButton.onClick = [this] { playButtonClicked(); };
@@ -59,18 +64,23 @@ MainComponent::MainComponent()
 
     progressSlider.setWantsKeyboardFocus(false);
 
-    progressSlider.onDragEnd = [this]
+    progressSlider.onValueChange = [this]
         {
             if (transportSource.getLengthInSeconds() > 0.0)
             {
-                double newPosition = progressSlider.getValue();
+                    transportSource.setPosition(
+                    progressSlider.getValue()
+                );
 
-                transportSource.setPosition(newPosition);
+                    transportSource.setPosition(
+                        progressSlider.getValue()
+                    );
             }
         };
 
     addAndMakeVisible(progressSlider);
 
+    progressSlider.setSliderStyle(juce::Slider::LinearHorizontal);
 
     // CURRENT TIME
 
@@ -794,7 +804,19 @@ void MainComponent::resized()
 
     // Online status label intentionally has no visible bounds.
 
+    libButton.setBounds(
+        500,            // Shift Left Right
+        10,             // Height
+        130,            // Button Width
+        35
+    );
 
+    TicketButton.setBounds(
+        700,            // Shift Left Right
+        10,             // Height
+        130,            // Button Width
+        35
+    );
 
     // =========================================================
     // VOLUME
@@ -1959,10 +1981,6 @@ void MainComponent::playButtonClicked()
         changeState(Stopping);
 }
 
-void MainComponent::libButtonClicked()
-{
-    openNewWindow();
-}
 
 // =========================================================
 // FORMAT TIME: 00:00
@@ -2101,12 +2119,20 @@ void MainComponent::seekBySeconds(double seconds)
 bool MainComponent::keyPressed(
     const juce::KeyPress& key)
 {
+    // SPACEBAR: PLAY / PAUSE
+    if (key == juce::KeyPress::spaceKey)
+    {
+        playButtonClicked();
+        return true;
+    }
+
+    // LEFT ARROW: REWIND 10 SECONDS
     if (key == juce::KeyPress::leftKey)
     {
         seekBySeconds(-10.0);
         return true;
     }
-
+    // RIGHT ARROW: FORWARD 10 SECONDS
     if (key == juce::KeyPress::rightKey)
     {
         seekBySeconds(10.0);
@@ -2116,18 +2142,14 @@ bool MainComponent::keyPressed(
     return false;
 }
 
-void MainComponent::updateShuffleButton()
+void MainComponent::libButtonClicked()    // libButton function, calls openNewWindow to open the library
 {
-    shuffleButton.setButtonText(
-        shuffleEnabled ? "Shuffle ON" : "Shuffle OFF"
-    );
+    openNewWindow();
+}
 
-    shuffleButton.setColour(
-        juce::TextButton::buttonColourId,
-        shuffleEnabled
-        ? juce::Colours::darkgreen
-        : juce::Colours::darkgrey
-    );
+void MainComponent::TicketButtonClicked()    // Opens the Ticketmaster window
+{
+    openTicketWindow();
 }
 
 
@@ -2620,11 +2642,103 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(MyCustomWindow)
 };
 
+class TicketCustomWindow : public juce::DocumentWindow
+{
+public:
+    TicketCustomWindow(const juce::String& name)
+        : DocumentWindow(name,
+            juce::Desktop::getInstance().getDefaultLookAndFeel()
+            .findColour(juce::ResizableWindow::backgroundColourId),
+            DocumentWindow::allButtons)
+    {
+        setContentOwned(new TicketWindow, true);
+        setResizable(true, true);
+        centreWithSize(800, 600);
+        setVisible(true);
+    }
+
+    void closeButtonPressed() override
+    {
+        clearContentComponent();
+        removeFromDesktop();
+        setVisible(false);
+    }
+
+private:
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(TicketCustomWindow)
+};
+
 
 std::unique_ptr<MyCustomWindow> newWindow;
-
+std::unique_ptr<TicketCustomWindow> ticketWindow;
 void MainComponent::openNewWindow()
 {
     // Instantiate the window (use a member variable or heap pointer to persist it)
     newWindow = std::make_unique<MyCustomWindow>("My New Window");
+}
+
+void MainComponent::openTicketWindow()
+{
+    ticketWindow = std::make_unique<TicketCustomWindow>("Concerts");
+}
+
+void MainComponent::updateShuffleButton()
+{
+    shuffleButton.setButtonText(shuffleEnabled ? "Shuffle: On" : "Shuffle: Off");
+}
+
+TicketWindow::TicketWindow()
+{
+    addAndMakeVisible(concertViewport);
+    concertViewport.setViewedComponent(&concertListContent, false);
+    loadConcerts();
+}
+
+void TicketWindow::paint(juce::Graphics& g)
+{
+    g.fillAll(juce::Colours::black);
+}
+
+void TicketWindow::resized()
+{
+    concertViewport.setBounds(getLocalBounds());
+    concertListContent.setSize(getWidth(), concertButtons.size() * 45);
+
+    for (int i = 0; i < concertButtons.size(); ++i)
+        concertButtons[i]->setBounds(10, i * 45, getWidth() - 20, 35);
+}
+
+void TicketWindow::loadConcerts()
+{
+    const auto file = juce::File::getCurrentWorkingDirectory()
+        .getChildFile("ticketmaster_event.json");
+    const auto json = juce::JSON::parse(file.loadFileAsString());
+
+    if (!json.isArray())
+        return;
+
+    for (const auto& event : *json.getArray())
+    {
+        const auto name = event.getProperty("name", juce::var()).toString();
+        const auto url = event.getProperty("url", juce::var()).toString();
+
+        if (name.isEmpty())
+            continue;
+
+        auto* button = concertButtons.add(new juce::TextButton(name));
+        concertURLs.add(url);
+        button->onClick = [this, index = concertButtons.size() - 1]
+        {
+            openConcertURL(index);
+        };
+        concertListContent.addAndMakeVisible(button);
+    }
+
+    resized();
+}
+
+void TicketWindow::openConcertURL(int index)
+{
+    if (juce::isPositiveAndBelow(index, concertURLs.size()))
+        juce::URL(concertURLs[index]).launchInDefaultBrowser();
 }
