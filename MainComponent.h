@@ -162,23 +162,17 @@ public:
 
     ~TicketWindow() override {}
 
-    void paint(juce::Graphics& g) override
-    {
-        // Clear the background
-        g.fillAll(getLookAndFeel().findColour(juce::ResizableWindow::backgroundColourId));
-
-        // Draw custom vector graphics/text
-        g.setFont(juce::FontOptions(16.0f));
-        g.setColour(juce::Colours::white);
-        g.drawText("Your Ticket Window!", getLocalBounds(), juce::Justification::centred, true);
-    }
-
-    void resized() override
-    {
-        // Layout and size child components relative to the parent bounds
-    }
+    void paint(juce::Graphics& g) override;
+    void resized() override;
 
 private:
+    void loadConcerts();
+    void openConcertURL(int index);
+
+    juce::Viewport concertViewport;
+    juce::Component concertListContent;
+    juce::OwnedArray<juce::TextButton> concertButtons;
+    juce::StringArray concertURLs;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(TicketWindow)
 };
