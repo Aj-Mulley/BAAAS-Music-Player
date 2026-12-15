@@ -27,6 +27,8 @@ MainComponent::MainComponent()
     playButton.setEnabled(false);
     addAndMakeVisible(playButton);
 
+    
+
     // =========================================================
 // SONG PROGRESS BAR
 // =========================================================
@@ -334,6 +336,11 @@ MainComponent::MainComponent()
     setAudioChannels(0, 2);
 
     refreshLibraryList();
+    getTicketmasterEvent();
+    getTicketmasterEvent();
+    getTicketmasterEvent();
+    getTicketmasterEvent();
+    getTicketmasterEvent();
 
     //==========================================================================
     // HEAVY METAL VOLUME CONTROL
@@ -1843,7 +1850,7 @@ void MainComponent::libButtonClicked()    // libButton function, calls openNewWi
 
 void MainComponent::TicketButtonClicked()    // Opens the Ticketmaster window
 {
-    openNewWindow();
+    openTicketWindow();
 }
 
 
@@ -1902,48 +1909,113 @@ LibraryComponent::LibraryComponent()
 }
 TicketWindow::TicketWindow()
 {
-    setSize(800, 600);                              // 1. Set the initial window size
+    setSize(800, 600);
 
-    //getTicketmasterEvent();
-    
+    concertViewport.setViewedComponent(&concertListContent, false);
+    concertViewport.setScrollBarsShown(true, false);
+    addAndMakeVisible(concertViewport);
 
-    //auto concertFile = juce::File::getCurrentWorkingDirectory()
-    //    .getChildFile("ticketmaster_event.json");
-    //auto json = concertFile.existsAsFile()
-    //    ? juce::JSON::parse(concertFile.loadFileAsString())
-    //    : juce::var();
+    loadConcerts();
+}
 
-    //if (!json.isArray())
-    //    return;
+void TicketWindow::paint(juce::Graphics& g)
+{
+    g.fillAll(
+        getLookAndFeel().findColour(
+            juce::ResizableWindow::backgroundColourId
+        )
+    );
+}
 
-    //for (int i = 0; i < json.size(); ++i)
-    //{
-    //    auto event = json[i];
+void TicketWindow::resized()
+{
+    concertViewport.setBounds(getLocalBounds().reduced(10));
 
-    //    if (!event.isObject())
-    //        continue;
+    const auto contentWidth = juce::jmax(
+        1,
+        concertViewport.getMaximumVisibleWidth()
+    );
 
-    //    auto text = event.getProperty("name", juce::var()).toString()
-    //        + "\nArtist: "
-    //        + event.getProperty("artist", juce::var()).toString()
-    //        + "\nDate: "
-    //        + event.getProperty("date", juce::var()).toString()
-    //        + " | Venue: "
-    //        + event.getProperty("venue", juce::var()).toString();
+    concertListContent.setSize(
+        contentWidth,
+        juce::jmax(1, concertButtons.size() * 76)
+    );
 
-    //    
-    //}
+    for (int i = 0; i < concertButtons.size(); ++i)
+    {
+        concertButtons[i]->setBounds(
+            4,
+            i * 76 + 4,
+            concertListContent.getWidth() - 8,
+            68
+        );
+    }
+}
+
+void TicketWindow::loadConcerts()
+{
+    concertButtons.clear(true);
+    concertURLs.clear();
+
+    auto concertFile = juce::File::getCurrentWorkingDirectory()
+        .getChildFile("ticketmaster_event.json");
+
+    auto json = concertFile.existsAsFile()
+        ? juce::JSON::parse(concertFile.loadFileAsString())
+        : juce::var();
+
+    if (!json.isArray())
+        return;
+
+    for (int i = 0; i < json.size(); ++i)
+    {
+        auto event = json[i];
+
+        if (!event.isObject())
+            continue;
+
+        auto text = event.getProperty("name", juce::var()).toString()
+            + "\nArtist: "
+            + event.getProperty("artist", juce::var()).toString()
+            + "\nDate: "
+            + event.getProperty("date", juce::var()).toString()
+            + " | Venue: "
+            + event.getProperty("venue", juce::var()).toString();
+
+        auto* button = concertButtons.add(new juce::TextButton(text));
+
+        const auto index = concertURLs.size();
+        button->onClick = [this, index]
+        {
+            openConcertURL(index);
+        };
+
+        concertURLs.add(
+            event.getProperty("url", juce::var()).toString()
+        );
+        concertListContent.addAndMakeVisible(button);
+    }
 
     resized();
 }
-   
+
+void TicketWindow::openConcertURL(int index)
+{
+    if (juce::isPositiveAndBelow(index, concertURLs.size()))
+    {
+        auto url = concertURLs[index];
+
+        if (url.isNotEmpty())
+            juce::URL(url).launchInDefaultBrowser();
+    }
+}
+
 
 
 
    
 
   
-
 
 class MyCustomWindow : public juce::DocumentWindow
 {
@@ -1976,11 +2048,43 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(MyCustomWindow)
 };
 
+class TicketCustomWindow : public juce::DocumentWindow
+{
+public:
+    TicketCustomWindow(const juce::String& name)
+        : DocumentWindow(name,
+            juce::Desktop::getInstance().getDefaultLookAndFeel()
+            .findColour(juce::ResizableWindow::backgroundColourId),
+            DocumentWindow::allButtons)
+    {
+        setContentOwned(new TicketWindow, true);
+        setResizable(true, true);
+        centreWithSize(800, 600);
+        setVisible(true);
+    }
+
+    void closeButtonPressed() override
+    {
+        clearContentComponent();
+        removeFromDesktop();
+        setVisible(false);
+    }
+
+private:
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(TicketCustomWindow)
+};
+
 
 std::unique_ptr<MyCustomWindow> newWindow;
+std::unique_ptr<TicketCustomWindow> ticketWindow;
 
 void MainComponent::openNewWindow()
 {
     // Instantiate the window (use a member variable or heap pointer to persist it)
     newWindow = std::make_unique<MyCustomWindow>("My New Window");
+}
+
+void MainComponent::openTicketWindow()
+{
+    ticketWindow = std::make_unique<TicketCustomWindow>("Concerts");
 }
