@@ -7,7 +7,7 @@
 */
 
 #include "MainComponent.h" 
-#include "TicketMaster.cpp"
+#include "TicketMaster.h"
 
 //============================================================================== 
 class NewProjectApplication : public juce::JUCEApplication

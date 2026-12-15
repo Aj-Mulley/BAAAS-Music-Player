@@ -1,25 +1,43 @@
 #include "MainComponent.h"
+#include "TicketMaster.h"
 
 MainComponent::MainComponent()
     : state(Stopped),
     lyricsExpanded(false)
+
 {
-    openButton.setButtonText("Open...");
+    openButton.setButtonText(" Add New Song ");
     openButton.onClick = [this] { openButtonClicked(); };
     addAndMakeVisible(openButton);
 
-    libButton.setButtonText(" Open Library ");
-    libButton.onClick = [this] {libButtonClicked(); };  // Library Button
-    //addAndMakeVisible(libButton);
+    libListButton.setButtonText(" Display Library List ");
+    libListButton.onClick = [this] {libListButtonClicked(); };
+    addAndMakeVisible(libListButton);
 
-    playButton.setButtonText("Play");
-    playButton.onClick = [this] { playButtonClicked(); };
-    playButton.setColour(
-        juce::TextButton::buttonColourId,
-        juce::Colours::green
-    );
-    playButton.setEnabled(false);
-    addAndMakeVisible(playButton);
+    libButton.setButtonText(" Open Library ");
+    libButton.onClick = [this] {libButtonClicked(); };
+    addAndMakeVisible(libButton);
+
+    TicketButton.setButtonText(" Open Ticketmaster ");
+    TicketButton.onClick = [this] {TicketButtonClicked(); };
+    addAndMakeVisible(TicketButton);
+
+    // =========================================================
+    // PLAY PAUSE 
+    // =========================================================
+
+    auto playButton = juce::ImageCache::getFromMemory(BinaryData::Play_png, BinaryData::Play_pngSize);
+    playIcon.setImage(playButton, juce::RectanglePlacement::stretchToFit);
+    addAndMakeVisible(playIcon);
+    playIcon.setVisible(true);
+    playIcon.addMouseListener(this, true);
+
+    auto pauseButton = juce::ImageCache::getFromMemory(BinaryData::Pause_png, BinaryData::Pause_pngSize);
+    pauseIcon.setImage(pauseButton, juce::RectanglePlacement::stretchToFit);
+    addAndMakeVisible(pauseIcon);
+    pauseIcon.setVisible(false);
+    pauseIcon.addMouseListener(this, true);
+
 
     // =========================================================
     // SONG PROGRESS BAR
@@ -59,18 +77,23 @@ MainComponent::MainComponent()
 
     progressSlider.setWantsKeyboardFocus(false);
 
-    progressSlider.onDragEnd = [this]
+    progressSlider.onValueChange = [this]
         {
             if (transportSource.getLengthInSeconds() > 0.0)
             {
-                double newPosition = progressSlider.getValue();
+                    transportSource.setPosition(
+                    progressSlider.getValue()
+                );
 
-                transportSource.setPosition(newPosition);
+                    transportSource.setPosition(
+                        progressSlider.getValue()
+                    );
             }
         };
 
     addAndMakeVisible(progressSlider);
 
+    progressSlider.setSliderStyle(juce::Slider::LinearHorizontal);
 
     // CURRENT TIME
 
@@ -112,6 +135,7 @@ MainComponent::MainComponent()
     libraryBox.setTextWhenNothingSelected("Library (empty)");
     libraryBox.onChange = [this] { trackSelected(); };
     addAndMakeVisible(libraryBox);
+    libraryBox.setVisible(false);
 
     formatManager.registerBasicFormats();
     transportSource.addChangeListener(this);
@@ -215,6 +239,7 @@ MainComponent::MainComponent()
     );
 
     addAndMakeVisible(audioVisualizer);
+    audioVisualizer.setVisible(false);
 
 
     // =========================================================
@@ -432,33 +457,34 @@ MainComponent::MainComponent()
 
     //shuffle, previous, next buttons
 
-    shuffleButton.setButtonText("Shuffle OFF");
-
-    shuffleButton.onClick = [this]
-        {
-            shuffleEnabled = !shuffleEnabled;
-            updateShuffleButton();
-        };
-
+    auto shuffleImage = juce::ImageCache::getFromMemory(BinaryData::shuffle_png, BinaryData::shuffle_pngSize);
+    shuffleButton.setImage(shuffleImage, juce::RectanglePlacement::stretchToFit);
     addAndMakeVisible(shuffleButton);
+    shuffleButton.setVisible(true);
+    shuffleButton.addMouseListener(this, true);
+
+    auto shuffledImage = juce::ImageCache::getFromMemory(BinaryData::shuffled_png, BinaryData::shuffled_pngSize);
+    shuffledButton.setImage(shuffledImage, juce::RectanglePlacement::stretchToFit);
+    addAndMakeVisible(shuffledButton);
+    shuffledButton.setVisible(false);
+    shuffledButton.addMouseListener(this, true);
 
 
-    previousButton.setButtonText("|<");
-
-    previousButton.onClick = [this]
-        {
-            playPreviousTrack();
-        };
+    auto previousImage = juce::ImageCache::getFromMemory(BinaryData::rewind_png, BinaryData::rewind_pngSize);
+    previousButton.setImage(previousImage, juce::RectanglePlacement::stretchToFit);
     addAndMakeVisible(previousButton);
+    previousButton.setVisible(true);
+    previousButton.addMouseListener(this, true);
 
 
-    nextButton.setButtonText(">|");
 
-    nextButton.onClick = [this]
-        {
-            playNextTrack();
-        };
+    auto nextImage = juce::ImageCache::getFromMemory(BinaryData::skip_png, BinaryData::skip_pngSize);
+    nextButton.setImage(nextImage, juce::RectanglePlacement::stretchToFit);
     addAndMakeVisible(nextButton);
+    nextButton.setVisible(true);
+    nextButton.addMouseListener(this, true);
+
+
 
     playPlaylistButton.setButtonText("Play Playlist");
 
@@ -475,8 +501,6 @@ MainComponent::MainComponent()
 
 
     //playlist dropdown menu
-
-
 
     playlistBox.setTextWhenNothingSelected(
         "Select Playlist"
@@ -515,6 +539,8 @@ MainComponent::MainComponent()
     playlistListBox.setOutlineThickness(1);
 
     addAndMakeVisible(playlistListBox);
+
+   
 
 
 
@@ -555,6 +581,73 @@ MainComponent::MainComponent()
 
     addAndMakeVisible(removeFromPlaylistButton);
 
+    //==========================================================================
+    // DELETE PLAYLIST BUTTON
+    //==========================================================================
+    deletePlaylistButton.setButtonText("Delete Playlist");
+
+    deletePlaylistButton.onClick = [this]
+        {
+            if (currentPlaylistIndex < 0 || currentPlaylistIndex >= playlists.size())
+                return;
+
+            juce::AlertWindow::showOkCancelBox(
+                juce::MessageBoxIconType::WarningIcon,
+                "Delete Playlist",
+                "Are you sure you want to delete the playlist \"" + playlists[currentPlaylistIndex]->name + "\"?",
+                "Delete",
+                "Cancel",
+                nullptr,
+
+                juce::ModalCallbackFunction::create(
+                    [this](int result)
+                    {
+                        if (result == 1)  //delete == 1, cancel == 0
+                        {
+                            playlists.remove(currentPlaylistIndex);
+
+                            currentPlaylistIndex = -1;
+                            currentTrackIndex = -1;
+                            selectedPlaylistTrackIndex = -1;
+
+                            playlistBox.clear(
+                                juce::dontSendNotification
+                            );
+                            //rebuilds menu
+                            for (int i = 0; i < playlists.size(); ++i)
+                            {
+                                playlistBox.addItem(
+                                    playlists[i]->name,
+                                    i + 1
+                                );
+                            }
+                            playlistBox.setSelectedId(
+                                0,
+                                juce::dontSendNotification
+                            );
+
+                            refreshPlaylistDisplay();
+
+                            savePlaylists();
+                        }
+                    }
+                )
+            );
+        };
+
+    addAndMakeVisible(deletePlaylistButton);
+
+    displayPlaylistButton.setButtonText("Open Playlist");
+
+    displayPlaylistButton.onClick = [this]
+        {
+            changePlaylistListBoxDisplay();
+        };
+
+    addAndMakeVisible(displayPlaylistButton);
+
+    //hide all that stuff
+    changePlaylistListBoxDisplay();
 
     // load playlists
     loadPlaylists();
@@ -566,6 +659,10 @@ MainComponent::MainComponent()
 
     // Update playback progress 10 times per second
     startTimerHz(10);
+
+    //KEEP THIS AT THE BOTTOM
+    setSize(1245, 700);
+    resized();
 }
 
 
@@ -622,51 +719,76 @@ void MainComponent::releaseResources()
 
 void MainComponent::paint(juce::Graphics& g)
 {
-    g.fillAll(
-        getLookAndFeel().findColour(
-            juce::ResizableWindow::backgroundColourId
-        )
-    );
+    g.fillAll(juce::Colour(0xff171717));
 
-    //volume bar background
-    g.setColour(juce::Colour(0xff56009E));
+
+    //right side bar background
+    g.setColour(lighterPurple);
     g.drawRoundedRectangle(getWidth() - 100, 20, 100, getHeight() - 160, 10, 5);
-    g.setColour(juce::Colour(0xff6800BD));
+    g.setColour(purple);
     g.fillRoundedRectangle(getWidth() - 100, 20, 100, getHeight() - 160, 10);
 
+    //left side bar background
+    g.setColour(lighterPurple);
+    g.drawRoundedRectangle(0, 20, 100, getHeight() - 160, 10, 5);
+    g.setColour(purple);
+    g.fillRoundedRectangle(00, 20, 100, getHeight() - 160, 10);
+
     //play button background
-    g.setColour(juce::Colour(0xff56009E));
+    g.setColour(lighterPurple);
     g.drawRoundedRectangle(0, getHeight() - 120, getWidth(), getHeight(), 10, 5);
-    g.setColour(juce::Colour(0xff6800BD));
+    g.setColour(purple);
     g.fillRoundedRectangle(0, getHeight() - 120, getWidth(), getHeight(), 10);
 
+    if (albumArt.isNull() == false) {
+        //album cover background
+        g.setColour(lighterPurple);
+        g.drawRoundedRectangle(albumArtComponent.getX(), albumArtComponent.getY(), 300, 300, 0, 10);
+
+        //audio visualizer background
+        g.setColour(lighterPurple);
+        g.drawRoundedRectangle(audioVisualizer.getX(), audioVisualizer.getY(), audioVisualizer.getWidth(), audioVisualizer.getHeight(), 0, 10);
+        audioVisualizer.setVisible(true);
+
+        repaint();
+    }
+
+    g.setColour(juce::Colour(0xff000000));
+    g.drawRect(onlineStatusLabel.getX(), onlineStatusLabel.getY(), onlineStatusLabel.getWidth(), onlineStatusLabel.getHeight());
 }
 
 
 void MainComponent::resized()
 {
     openButton.setBounds(
-        10,
-        10,
-        80,
-        30
+        5,
+        30,
+        90,
+        40
     );
 
-    libButton.setBounds(
-        500,            // Shift Left Right
-        10,             // Height
-        130,            // Button Width
-        35
+    libraryBox.setBounds(
+        110,
+        75,
+        200,
+        40
     );
 
-    playButton.setBounds(
-        (getWidth() / 2) - 40,
+    playIcon.setBounds(
+        (getWidth() / 2) - 30,
         getHeight() - 100,
-        80,
-        30
+        60,
+        60
     );
 
-    // =========================================================
+    pauseIcon.setBounds(
+        (getWidth() / 2) - 30,
+        getHeight() - 100,
+        60,
+        60
+    );
+
+// =========================================================
 // CENTERED SONG PROGRESS BAR
 // =========================================================
 
@@ -677,31 +799,26 @@ void MainComponent::resized()
 
     currentTimeLabel.setBounds(
         progressX - 55,
-        getHeight() - 65,
+        getHeight() - 45,
         50,
         25
     );
 
     progressSlider.setBounds(
         (getWidth() - 500) / 2,
-        getHeight() - 55,
+        getHeight() - 35,
         500,
         20
     );
 
     totalTimeLabel.setBounds(
         progressX + progressWidth + 5,
-        getHeight() - 65,
+        getHeight() - 45,
         50,
         25
     );
 
-    libraryBox.setBounds(
-        190,
-        10,
-        300,
-        30
-    );
+    
 
 
     // =========================================================
@@ -709,49 +826,55 @@ void MainComponent::resized()
     // =========================================================
 
     albumArtComponent.setBounds(
-        30,
-        70,
+        (getWidth() / 2) - (albumArtComponent.getWidth() / 2),
+        getHeight() - (getHeight() / 2 + albumArtComponent.getHeight() - 50),
         300,
         300
     );
 
-
+    
     // =========================================================
     // LYRICS TAB
     // =========================================================
 
     lyricsButton.setBounds(
-        30,
-        380,
-        300,
+        albumArtComponent.getX() + albumArtComponent.getWidth() + 20,
+        albumArtComponent.getY(),
+        260,
         35
     );
 
+    if (getWidth() < 1075)
+    {
+        albumArtComponent.setBounds(
+            albumArtComponent.getX() - (1075 - getWidth()) / 2,
+            albumArtComponent.getY(),
+            albumArtComponent.getWidth(),
+            albumArtComponent.getHeight()
+        );
+
+        lyricsButton.setBounds(
+            lyricsButton.getX() - (1075 - getWidth()) / 2,
+            lyricsButton.getY(),
+            lyricsButton.getWidth(),
+            lyricsButton.getHeight()
+        );
+    }
+
+    lyricsEditor.setBounds(
+        lyricsButton.getX(),
+        lyricsButton.getY() + 40,
+        260,
+        260
+    );
 
     if (lyricsExpanded)
     {
         lyricsEditor.setVisible(true);
-
-        lyricsEditor.setBounds(
-            30,
-            420,
-            300,
-            juce::jmax(
-                0,
-                juce::jmin(150, getHeight() - 550)
-            )
-        );
     }
     else
     {
         lyricsEditor.setVisible(false);
-
-        lyricsEditor.setBounds(
-            30,
-            420,
-            300,
-            0
-        );
     }
 
 
@@ -760,30 +883,30 @@ void MainComponent::resized()
     // =========================================================
 
     songTitleLabel.setBounds(
-        350,
-        75,
-        500,
+        albumArtComponent.getX(),
+        albumArtComponent.getY() + albumArtComponent.getHeight() + 30,
+        albumArtComponent.getWidth(),
         40
     );
 
     artistLabel.setBounds(
-        350,
-        120,
-        500,
+        albumArtComponent.getX(),
+        albumArtComponent.getY() + albumArtComponent.getHeight() + 60,
+        albumArtComponent.getWidth(),
         30
     );
 
     albumLabel.setBounds(
-        350,
-        155,
-        500,
+        albumArtComponent.getX(),
+        albumArtComponent.getY() + albumArtComponent.getHeight() + 80,
+        albumArtComponent.getWidth(),
         30
     );
 
     audioVisualizer.setBounds(
-        getWidth() - 245,
-        getHeight() - 100,
-        230,
+        lyricsEditor.getX() + (lyricsEditor.getWidth()/2) - 130,
+        lyricsEditor.getY() + lyricsEditor.getHeight() + 25,
+        260,
         90
     );
 
@@ -794,18 +917,30 @@ void MainComponent::resized()
 
     // Online status label intentionally has no visible bounds.
 
+    libListButton.setBounds(
+        5,            // Shift Left Right
+        75,             // Height
+        90,            // Button Width
+        40
+    );
 
+    libButton.setBounds(
+        5,            // Shift Left Right
+        120,             // Height
+        90,            // Button Width
+        40
+    );
+
+    TicketButton.setBounds(
+        5,            // Shift Left Right
+        165,             // Height
+        90,            // Button Width
+        40
+    );
 
     // =========================================================
     // VOLUME
     // =========================================================
-
-    playButton.setBounds(
-        (getWidth() / 2) - 40,
-        getHeight() - 100,
-        80,
-        30
-    );
 
     volumeSlider.setBounds(getWidth() - 90,
         getHeight() - 360,
@@ -823,35 +958,56 @@ void MainComponent::resized()
     //playlist controls
 
     playlistBox.setBounds(
-        getWidth() - 500,
-        10,
+        110,
+        getHeight() - 580,
         200,
         30
     );
 
     createPlaylistButton.setBounds(
-        getWidth() - 275,
-        10,
+        320,
+        getHeight() - 580,
         140,
         30
     );
 
     addToPlaylistButton.setBounds(
-        getWidth() - 275,
-        50,
-        140,
+        110,
+        getHeight() - 540,
+        110,
         30
     );
 
     removeFromPlaylistButton.setBounds(
-        getWidth() - 275,
-        90,
-        140,
+        230,
+        getHeight() - 540,
+        110,
         30
     );
 
+    playPlaylistButton.setBounds(
+        350,
+        getHeight() - 540,
+        110,
+        30
+    );
+
+    deletePlaylistButton.setBounds(
+        5,
+        255,
+        90,
+        40
+    );
+
+    displayPlaylistButton.setBounds(
+        5,
+        210,
+        90,
+        40
+    );
+
     playlistListBox.setBounds(
-        getWidth() - 475,
+        110,
         getHeight() - 500,
         350,
         350
@@ -859,51 +1015,49 @@ void MainComponent::resized()
 
     // previous/next/shuffle
     previousButton.setBounds(
-        getWidth() / 2 - 230,
-        getHeight() - 100,
-        55,
+        getWidth() / 2 - 200,
+        getHeight() - 85,
+        30,
         30
     );
 
     nextButton.setBounds(
-        getWidth() / 2 - 165,
-        getHeight() - 100,
-        55,
-        30
-    );
-
-    playButton.setBounds(
-        getWidth() / 2 - 40,
-        getHeight() - 100,
-        80,
+        getWidth() / 2 - 130,
+        getHeight() - 85,
+        30,
         30
     );
 
     shuffleButton.setBounds(
         getWidth() / 2 + 100,
-        getHeight() - 100,
-        110,
-        30
+        getHeight() - 90,
+        40,
+        40
+    );
+
+    shuffledButton.setBounds(
+        getWidth() / 2 + 100,
+        getHeight() - 90,
+        40,
+        40
     );
 
 
     // playlist song display
 
-    playPlaylistButton.setBounds(
-        getWidth() - 275,
-        130,
-        140,
-        30
-    );
-
     playbackSourceLabel.setBounds(
-        350,
-        195,
-        500,
+        albumArtComponent.getX(),
+        albumArtComponent.getBottom() + 10,
+        albumArtComponent.getWidth(),
         25
     );
 
+   
+    
+    if (getWidth() < 800) { setSize(800, getHeight()); }
+    if (getHeight() < 600) { setSize(getWidth(), 600); }
 
+    if (getWidth() < 1245 && playlistListBox.isVisible() == true) { changePlaylistListBoxDisplay();  }
 }
 
 
@@ -1959,9 +2113,97 @@ void MainComponent::playButtonClicked()
         changeState(Stopping);
 }
 
-void MainComponent::libButtonClicked()
+void MainComponent::mouseDown(const juce::MouseEvent& event)
 {
-    openNewWindow();
+
+    auto location = event.getEventRelativeTo(this).getMouseDownPosition();
+    auto playBounds = playIcon.getBounds();
+    auto skipBounds = nextButton.getBounds();
+    auto rewindBounds = previousButton.getBounds();
+    auto shuffleBounds = shuffleButton.getBounds();
+    auto easterEgg = theSaacComponent.getBounds();
+    if (playBounds.contains(location.getX(), location.getY()) && playIcon.isVisible() == true)
+    {
+        auto playButton_clicked = juce::ImageCache::getFromMemory(BinaryData::clicked_Play_png, BinaryData::clicked_Play_pngSize);
+        playIcon.setImage(playButton_clicked, juce::RectanglePlacement::stretchToFit);
+    }
+    else if (playBounds.contains(location.getX(), location.getY()) && playIcon.isVisible() == false) {
+        auto pauseButton_clicked = juce::ImageCache::getFromMemory(BinaryData::clicked_Pause_png, BinaryData::clicked_Pause_pngSize);
+        pauseIcon.setImage(pauseButton_clicked, juce::RectanglePlacement::stretchToFit);
+    }
+    else if (rewindBounds.contains(location.getX(), location.getY()))
+    {
+        auto previousImage_clicked = juce::ImageCache::getFromMemory(BinaryData::clicked_Rewind_png, BinaryData::clicked_Rewind_pngSize);
+        previousButton.setImage(previousImage_clicked, juce::RectanglePlacement::stretchToFit);
+    }
+    else if (skipBounds.contains(location.getX(), location.getY()))
+    {
+        auto nextImage_clicked = juce::ImageCache::getFromMemory(BinaryData::clicked_Skip_png, BinaryData::clicked_Skip_pngSize);
+        nextButton.setImage(nextImage_clicked, juce::RectanglePlacement::stretchToFit);
+    }
+    else if (shuffleBounds.contains(location.getX(), location.getY()))
+    {
+        auto shuffleImage_clicked = juce::ImageCache::getFromMemory(BinaryData::clicked_shuffle_png, BinaryData::clicked_shuffle_pngSize);
+        shuffleButton.setImage(shuffleImage_clicked, juce::RectanglePlacement::stretchToFit);
+        shuffledButton.setImage(shuffleImage_clicked, juce::RectanglePlacement::stretchToFit);
+    }
+    else if (easterEgg.contains(location.getX(), location.getY())) {
+        theSaacComponent.setVisible(false);
+        theSaacComponent.setEnabled(false);
+    }
+}
+
+void MainComponent::mouseUp(const juce::MouseEvent& event)
+{
+
+    auto location = event.getEventRelativeTo(this).getPosition();
+    auto playBounds = playIcon.getBounds();
+    auto skipBounds = nextButton.getBounds();
+    auto rewindBounds = previousButton.getBounds();
+    auto shuffleBounds = shuffleButton.getBounds();
+    if (playBounds.contains(location.getX(), location.getY()) && playIcon.isVisible() == true)
+    {
+        playIcon.setVisible(false);
+        pauseIcon.setVisible(true);
+        changeState(Starting);
+    }
+    else if (playBounds.contains(location.getX(), location.getY()) && playIcon.isVisible() == false) {
+        playIcon.setVisible(true);
+        pauseIcon.setVisible(false);
+        changeState(Stopping);
+    }
+    else if (rewindBounds.contains(location.getX(), location.getY()))
+    {
+        playPreviousTrack();
+    }
+    else if (skipBounds.contains(location.getX(), location.getY()))
+    {
+        playNextTrack();
+    }
+    else if (shuffleBounds.contains(location.getX(), location.getY()))
+    {
+        if (shuffleButton.isVisible() == true) { shuffleButton.setVisible(false); shuffledButton.setVisible(true); }
+        else { shuffleButton.setVisible(true); shuffledButton.setVisible(false); }
+        shuffleEnabled = !shuffleEnabled;
+    }
+
+    auto playButton = juce::ImageCache::getFromMemory(BinaryData::Play_png, BinaryData::Play_pngSize);
+    playIcon.setImage(playButton, juce::RectanglePlacement::stretchToFit);
+
+    auto pauseButton = juce::ImageCache::getFromMemory(BinaryData::Pause_png, BinaryData::Pause_pngSize);
+    pauseIcon.setImage(pauseButton, juce::RectanglePlacement::stretchToFit);
+
+    auto previousImage = juce::ImageCache::getFromMemory(BinaryData::rewind_png, BinaryData::rewind_pngSize);
+    previousButton.setImage(previousImage, juce::RectanglePlacement::stretchToFit);
+
+    auto nextImage = juce::ImageCache::getFromMemory(BinaryData::skip_png, BinaryData::skip_pngSize);
+    nextButton.setImage(nextImage, juce::RectanglePlacement::stretchToFit);
+
+    auto shuffleImage = juce::ImageCache::getFromMemory(BinaryData::shuffle_png, BinaryData::shuffle_pngSize);
+    shuffleButton.setImage(shuffleImage, juce::RectanglePlacement::stretchToFit);
+
+    auto shuffledImage = juce::ImageCache::getFromMemory(BinaryData::shuffled_png, BinaryData::shuffled_pngSize);
+    shuffledButton.setImage(shuffledImage, juce::RectanglePlacement::stretchToFit);
 }
 
 // =========================================================
@@ -2101,12 +2343,20 @@ void MainComponent::seekBySeconds(double seconds)
 bool MainComponent::keyPressed(
     const juce::KeyPress& key)
 {
+    // SPACEBAR: PLAY / PAUSE
+    if (key == juce::KeyPress::spaceKey)
+    {
+        playButtonClicked();
+        return true;
+    }
+
+    // LEFT ARROW: REWIND 10 SECONDS
     if (key == juce::KeyPress::leftKey)
     {
         seekBySeconds(-10.0);
         return true;
     }
-
+    // RIGHT ARROW: FORWARD 10 SECONDS
     if (key == juce::KeyPress::rightKey)
     {
         seekBySeconds(10.0);
@@ -2116,18 +2366,23 @@ bool MainComponent::keyPressed(
     return false;
 }
 
-void MainComponent::updateShuffleButton()
-{
-    shuffleButton.setButtonText(
-        shuffleEnabled ? "Shuffle ON" : "Shuffle OFF"
-    );
+void MainComponent::libListButtonClicked() {
+    //hides playlist if visible
+    if (playlistListBox.isVisible() == true && playlistBox.getY() < libraryBox.getBottom()) { changePlaylistListBoxDisplay(); }
+    if (libraryBox.isVisible() == true) { libraryBox.setVisible(false); }
+    else { libraryBox.setVisible(true); }
 
-    shuffleButton.setColour(
-        juce::TextButton::buttonColourId,
-        shuffleEnabled
-        ? juce::Colours::darkgreen
-        : juce::Colours::darkgrey
-    );
+    
+}
+
+void MainComponent::libButtonClicked()    // libButton function, calls openNewWindow to open the library
+{
+    openNewWindow();
+}
+
+void MainComponent::TicketButtonClicked()    // Opens the Ticketmaster window
+{
+    openTicketWindow();
 }
 
 
@@ -2185,6 +2440,8 @@ void MainComponent::playNextTrack()
                 );
 
                 changeState(Starting);
+                playIcon.setVisible(false);
+                pauseIcon.setVisible(true);
 
                 return;
             }
@@ -2218,6 +2475,8 @@ void MainComponent::playPreviousTrack()
     loadTrack(playlist->tracks[currentTrackIndex]);
 
     changeState(Starting);
+    playIcon.setVisible(false);
+    pauseIcon.setVisible(true);
 }
 
 
@@ -2245,6 +2504,8 @@ void MainComponent::playPlaylistTrack(int index)
         );
 
         changeState(Starting);
+        playIcon.setVisible(false);
+        pauseIcon.setVisible(true);
     }
 }
 
@@ -2279,6 +2540,20 @@ void MainComponent::createPlaylist()
                         "playlistName"
                     ).trim();
 
+                    if (name == "The Saac") {
+                        auto thesaac = juce::ImageCache::getFromMemory(BinaryData::thesaac_jpeg, BinaryData::thesaac_jpegSize);
+                        theSaacComponent.setImage(thesaac, juce::RectanglePlacement::stretchToFit);
+                        addAndMakeVisible(theSaacComponent);
+                        theSaacComponent.addMouseListener(this, true);
+                        theSaacComponent.setEnabled(true);
+                        theSaacComponent.setBounds(
+                            0,
+                            0,
+                            getWidth(),
+                            getHeight()
+                        );
+                    }
+                    
                     if (name.isNotEmpty())
                     {
                         auto* playlist = new Playlist();
@@ -2365,6 +2640,38 @@ void MainComponent::removeTrackFromPlaylist()
     refreshPlaylistDisplay();
 }
 
+void MainComponent::changePlaylistListBoxDisplay() {
+
+    //hides library list if visible
+    if (libraryBox.isVisible() == true && playlistBox.getY() < libraryBox.getBottom()) { libraryBox.setVisible(false); }
+
+    if (playlistListBox.isVisible() == false) 
+    {
+        playlistListBox.setVisible(true); 
+        playlistBox.setVisible(true);
+        createPlaylistButton.setVisible(true);
+        addToPlaylistButton.setVisible(true);
+        removeFromPlaylistButton.setVisible(true);
+        playPlaylistButton.setVisible(true);
+        deletePlaylistButton.setVisible(true);
+        displayPlaylistButton.setButtonText("Close Playlist");
+    }
+    else 
+    { 
+        playlistListBox.setVisible(false);
+        playlistBox.setVisible(false);
+        createPlaylistButton.setVisible(false);
+        addToPlaylistButton.setVisible(false);
+        removeFromPlaylistButton.setVisible(false);
+        playPlaylistButton.setVisible(false);
+        deletePlaylistButton.setVisible(false);
+        displayPlaylistButton.setButtonText("Open Playlist");
+    }
+
+    if (getWidth() < 1245) { setSize(1245, getHeight()); }
+
+    
+}
 
 void MainComponent::loadPlaylist(int index)
 {
@@ -2620,11 +2927,98 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(MyCustomWindow)
 };
 
+class TicketCustomWindow : public juce::DocumentWindow
+{
+public:
+    TicketCustomWindow(const juce::String& name)
+        : DocumentWindow(name,
+            juce::Desktop::getInstance().getDefaultLookAndFeel()
+            .findColour(juce::ResizableWindow::backgroundColourId),
+            DocumentWindow::allButtons)
+    {
+        setContentOwned(new TicketWindow, true);
+        setResizable(true, true);
+        centreWithSize(800, 600);
+        setVisible(true);
+    }
+
+    void closeButtonPressed() override
+    {
+        clearContentComponent();
+        removeFromDesktop();
+        setVisible(false);
+    }
+
+private:
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(TicketCustomWindow)
+};
+
 
 std::unique_ptr<MyCustomWindow> newWindow;
-
+std::unique_ptr<TicketCustomWindow> ticketWindow;
 void MainComponent::openNewWindow()
 {
     // Instantiate the window (use a member variable or heap pointer to persist it)
     newWindow = std::make_unique<MyCustomWindow>("My New Window");
+}
+
+void MainComponent::openTicketWindow()
+{
+    ticketWindow = std::make_unique<TicketCustomWindow>("Concerts");
+}
+
+TicketWindow::TicketWindow()
+{
+    addAndMakeVisible(concertViewport);
+    concertViewport.setViewedComponent(&concertListContent, false);
+    loadConcerts();
+}
+
+void TicketWindow::paint(juce::Graphics& g)
+{
+    g.fillAll(juce::Colours::black);
+}
+
+void TicketWindow::resized()
+{
+    concertViewport.setBounds(getLocalBounds());
+    concertListContent.setSize(getWidth(), concertButtons.size() * 45);
+
+    for (int i = 0; i < concertButtons.size(); ++i)
+        concertButtons[i]->setBounds(10, i * 45, getWidth() - 20, 35);
+}
+
+void TicketWindow::loadConcerts()
+{
+    const auto file = juce::File::getCurrentWorkingDirectory()
+        .getChildFile("ticketmaster_event.json");
+    const auto json = juce::JSON::parse(file.loadFileAsString());
+
+    if (!json.isArray())
+        return;
+
+    for (const auto& event : *json.getArray())
+    {
+        const auto name = event.getProperty("name", juce::var()).toString();
+        const auto url = event.getProperty("url", juce::var()).toString();
+
+        if (name.isEmpty())
+            continue;
+
+        auto* button = concertButtons.add(new juce::TextButton(name));
+        concertURLs.add(url);
+        button->onClick = [this, index = concertButtons.size() - 1]
+        {
+            openConcertURL(index);
+        };
+        concertListContent.addAndMakeVisible(button);
+    }
+
+    resized();
+}
+
+void TicketWindow::openConcertURL(int index)
+{
+    if (juce::isPositiveAndBelow(index, concertURLs.size()))
+        juce::URL(concertURLs[index]).launchInDefaultBrowser();
 }
