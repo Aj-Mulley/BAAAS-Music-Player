@@ -193,19 +193,16 @@ private:
     bool loadTrack(const juce::File& file);
     void changeState(TransportState newState);
     void openButtonClicked();
+    void libButtonClicked();     // Calls openNewWindow
     void playButtonClicked();
+    void openNewWindow();        // Opens library window
+    void openTicketWindow();        // Opens ticketmaster window
+    void TicketButtonClicked();
     void seekBySeconds(double seconds);
     juce::String formatTime(double seconds);
     void refreshLibraryList();
 
 
-    // =========================================================
-    // PLAYLIST FUNCTIONS
-    // =========================================================
-
-    void libButtonClicked();
-    void openNewWindow();
-    juce::TextButton libButton;
 
 
     // =========================================================
@@ -258,6 +255,8 @@ private:
     // Heavy Metal Volume Control
     juce::TextButton openButton;
     juce::TextButton playButton;
+    juce::TextButton libButton;
+    juce::TextButton TicketButton;
     juce::ComboBox libraryBox;
 
     juce::Slider volumeSlider;
@@ -406,4 +405,27 @@ public:
 private:
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(LibraryComponent)
+};
+
+
+class TicketWindow : public juce::Component
+{
+public:
+    TicketWindow();
+
+    ~TicketWindow() override {}
+
+    void paint(juce::Graphics& g) override;
+    void resized() override;
+
+private:
+    void loadConcerts();
+    void openConcertURL(int index);
+
+    juce::Viewport concertViewport;
+    juce::Component concertListContent;
+    juce::OwnedArray<juce::TextButton> concertButtons;
+    juce::StringArray concertURLs;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(TicketWindow)
 };
